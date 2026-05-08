@@ -7,6 +7,7 @@ interface SyncStatusCardProps {
   queue: SyncQueueItem[];
   lastSyncedAt: string | null;
   isOffline: boolean;
+  isSyncing: boolean;
 }
 
 function getRelativeTime(timestamp: number | string): string {
@@ -35,7 +36,8 @@ interface PillStyle {
 
 function getPillStyle(
   isOffline: boolean,
-  pendingCount: number
+  pendingCount: number,
+  isSyncing: boolean
 ): PillStyle {
   if (isOffline) {
     return {
@@ -44,11 +46,18 @@ function getPillStyle(
       label: "Offline",
     };
   }
-  if (pendingCount > 0) {
+  if (isSyncing) {
     return {
       background: colors.warningBg,
       text: colors.warningText,
       label: "Syncing...",
+    };
+  }
+  if (pendingCount > 0) {
+    return {
+      background: colors.warningBg,
+      text: colors.warningText,
+      label: "Pending sync",
     };
   }
   return {
@@ -98,9 +107,10 @@ export function SyncStatusCard({
   queue,
   lastSyncedAt,
   isOffline,
+  isSyncing,
 }: SyncStatusCardProps): React.ReactElement {
   const pendingCount = queue.filter((q) => q.status === "pending").length;
-  const pill = getPillStyle(isOffline, pendingCount);
+  const pill = getPillStyle(isOffline, pendingCount, isSyncing);
   const recent = queue.slice(-4).reverse();
 
   return (

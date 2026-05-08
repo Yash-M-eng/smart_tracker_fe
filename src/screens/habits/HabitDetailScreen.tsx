@@ -58,7 +58,6 @@ export function HabitDetailScreen(): React.ReactElement {
   );
 
   const handleBack = (): void => {
-    console.log("Go back to HabitList");
     if (navigation.canGoBack()) {
       navigation.goBack();
     }
@@ -68,7 +67,6 @@ export function HabitDetailScreen(): React.ReactElement {
     if (!habit) {
       return;
     }
-    console.log("Navigate to EditHabit", habit.id);
     navigation.navigate("EditHabit", { habitId: habit.id });
   };
 

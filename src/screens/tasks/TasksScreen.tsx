@@ -170,7 +170,6 @@ export function TasksScreen(): React.ReactElement {
   });
 
   const tasks = tasksQuery.data ?? [];
-  console.log("Home Screen tasks List--->>>", tasks);
 
   useEffect(() => {
     let isMounted = true;
@@ -211,7 +210,6 @@ export function TasksScreen(): React.ReactElement {
   };
 
   const handleCreateTask = (): void => {
-    console.log("Navigate to CreateTask");
     navigation.navigate("CreateTask");
   };
 

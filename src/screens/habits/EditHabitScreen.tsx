@@ -69,7 +69,6 @@ export function EditHabitScreen(): React.ReactElement {
   });
 
   const handleClose = (): void => {
-    console.log("Close EditHabit");
     if (navigation.canGoBack()) {
       navigation.goBack();
     }

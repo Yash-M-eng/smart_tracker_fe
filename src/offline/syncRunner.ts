@@ -3,6 +3,10 @@ import { useSyncExternalStore } from "react";
 import { flushOfflineQueue, type FlushResult } from "./processor";
 import { executeSyncAction } from "./handlers";
 import { offlineQueue } from "./queue";
+import { storage } from "../storage/mmkv";
+import { storageKeys } from "../storage/keys";
+import { getTasks } from "../tasks/tasks.api";
+import { getHabits } from "../habits/habits.api";
 
 type Status = "idle" | "syncing";
 
@@ -48,10 +52,22 @@ class SyncRunner {
     this.setStatus("syncing");
     try {
       const result = await flushOfflineQueue({ execute: executeSyncAction });
-      if (result.processed > 0 || result.failed > 0) {
-        console.log(
-          `[sync] flushed (${reason}): processed=${result.processed} failed=${result.failed} remaining=${result.remaining}`
-        );
+      if (result.processed > 0 && result.failed === 0) {
+        storage.setString(storageKeys.lastSyncedAt, new Date().toISOString());
+        // After a successful sync, refresh caches from server to remove any
+        // locally-created offline artifacts and store the canonical server state.
+        try {
+          // Drop local cached lists first so any offline-created items are removed,
+          // then repopulate from the server.
+          storage.setString(storageKeys.tasks, JSON.stringify([]));
+          storage.setString(storageKeys.habits, JSON.stringify([]));
+          await Promise.all([
+            getTasks({ page: 1, limit: 500 }),
+            getHabits({ page: 1, limit: 500 }),
+          ]);
+        } catch {
+          // ignore
+        }
       }
       return result;
     } finally {

@@ -71,7 +71,6 @@ export function CreateTaskScreen(): React.ReactElement {
   });
 
   const handleClose = (): void => {
-    console.log("Navigate back / close modal");
     if (navigation.canGoBack()) {
       navigation.goBack();
     }

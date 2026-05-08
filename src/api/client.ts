@@ -17,8 +17,6 @@ function toApiError(err: unknown): ApiError {
   const status = axErr.response?.status;
   const data = axErr.response?.data;
 
-  // Backend shape (server 2) is usually: { success: false, message: string }
-  // Some APIs might nest: { error: { message, code } }
   const apiErr: ApiError = new Error(data?.message ?? data?.error?.message ?? axErr.message);
   apiErr.status = status;
   apiErr.code = data?.code ?? data?.error?.code;
@@ -32,11 +30,6 @@ export const api: AxiosInstance = axios.create({
 });
 
 api.interceptors.request.use((req) => {
-  // Helps diagnose "Network Error" (wrong host / cleartext / etc.)
-  if (__DEV__) {
-    // eslint-disable-next-line no-console
-    console.log("[api]", req.method?.toUpperCase(), `${config.apiBaseUrl}${req.url ?? ""}`);
-  }
   const token = storage.getString(storageKeys.authToken);
   req.headers = AxiosHeaders.from(req.headers ?? {});
   if (token) req.headers.set("Authorization", `Bearer ${token}`);

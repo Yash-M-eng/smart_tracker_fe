@@ -5,4 +5,5 @@ export const storageKeys = {
   tasks: "tasks.v1",
   habits: "cache.habits",
   lastSyncedAt: "sync.lastSyncedAt",
+  syncIdMap: "sync.idMap.v1",
 } as const;

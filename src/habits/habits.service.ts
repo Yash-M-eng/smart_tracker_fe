@@ -1,7 +1,5 @@
 import {
-  getHabitById,
-  getHabitsFromStorage,
-  saveHabitsToStorage,
+  habitsStore,
 } from "./habits.store";
 import {
   toDateString,
@@ -40,7 +38,7 @@ export const habitsService = {
       createdAt: now,
       updatedAt: now,
     };
-    saveHabitsToStorage([...getHabitsFromStorage(), habit]);
+    habitsStore.add(habit);
     offlineQueue.enqueue({
       id: generateActionId(),
       createdAt: nowMs(),
@@ -57,19 +55,8 @@ export const habitsService = {
     habitId: string,
     patch: HabitUpdatePatch
   ): Habit | undefined {
-    const habits = getHabitsFromStorage();
-    let updated: Habit | undefined;
-    const next = habits.map((h) => {
-      if (h.id !== habitId) {
-        return h;
-      }
-      updated = { ...h, ...patch, updatedAt: nowIso() };
-      return updated;
-    });
-    if (!updated) {
-      return undefined;
-    }
-    saveHabitsToStorage(next);
+    const updated = habitsStore.update(habitId, { ...patch, updatedAt: nowIso() });
+    if (!updated) return undefined;
     offlineQueue.enqueue({
       id: generateActionId(),
       createdAt: nowMs(),
@@ -83,8 +70,7 @@ export const habitsService = {
   },
 
   deleteHabit(habitId: string): void {
-    const habits = getHabitsFromStorage();
-    saveHabitsToStorage(habits.filter((h) => h.id !== habitId));
+    habitsStore.remove(habitId);
     offlineQueue.enqueue({
       id: generateActionId(),
       createdAt: nowMs(),
@@ -97,26 +83,15 @@ export const habitsService = {
   },
 
   toggleTodayCompletion(habitId: string): Habit | undefined {
-    const before = getHabitById(habitId);
+    const before = habitsStore.getById(habitId);
     if (!before) {
       return undefined;
     }
     const today = toDateString(new Date());
     const willComplete = !before.completedDates.includes(today);
 
-    const habits = getHabitsFromStorage();
-    let updated: Habit | undefined;
-    const next = habits.map((h) => {
-      if (h.id !== habitId) {
-        return h;
-      }
-      updated = toggleTodayCompletion(h);
-      return updated;
-    });
-    if (!updated) {
-      return undefined;
-    }
-    saveHabitsToStorage(next);
+    const updated = toggleTodayCompletion(before);
+    habitsStore.update(habitId, updated);
 
     offlineQueue.enqueue({
       id: generateActionId(),

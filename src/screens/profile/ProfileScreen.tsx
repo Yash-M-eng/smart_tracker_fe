@@ -5,6 +5,7 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
+  RefreshControl,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -13,27 +14,27 @@ import {
   View,
 } from "react-native";
 import NetInfo, { type NetInfoState } from "@react-native-community/netinfo";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { colors } from "../../theme/colors";
 import { StatCard } from "../../components/profile/StatCard";
 import { InfoRow } from "../../components/profile/InfoRow";
 import { SyncStatusCard } from "../../components/profile/SyncStatusCard";
-import { tasksStore } from "../../tasks/tasks.store";
-import { getHabitsFromStorage } from "../../habits/habits.store";
 import { offlineQueue } from "../../offline/queue";
 import type {
   ProfileStats,
   SyncQueueItem,
   User,
 } from "../../profile/types";
-import { FALLBACK_USER } from "../../profile/constants";
 import {
   clearAllUserData,
   clearLocalCache,
   getLastSyncedAtFromStorage,
-  getUserFromStorage,
 } from "../../profile/profile.store";
 import { logout } from "../../auth/auth.api";
+import { getHabits } from "../../habits/habits.api";
+import { getTasks } from "../../tasks/tasks.api";
+import { getUserProfile } from "../../profile/profile.api";
+import { syncRunner, usePendingSyncCount, useSyncStatus } from "../../offline/syncRunner";
 import {
   adaptAction,
   computeStats,
@@ -50,13 +51,29 @@ function getOfflineFromNetInfo(state: NetInfoState): boolean {
 
 export function ProfileScreen(): React.ReactElement {
   const queryClient = useQueryClient();
-  const [user, setUser] = useState<User | null>(null);
-  const [stats, setStats] = useState<ProfileStats | null>(null);
+  const syncStatus = useSyncStatus();
+  const pendingSyncCount = usePendingSyncCount();
   const [syncQueue, setSyncQueue] = useState<SyncQueueItem[]>([]);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState<boolean>(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState<boolean>(false);
   const [isScrolled, setIsScrolled] = useState<boolean>(false);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+
+  const profileQuery = useQuery({
+    queryKey: ["profile"],
+    queryFn: () => getUserProfile(),
+  });
+
+  const habitsQuery = useQuery({
+    queryKey: ["habits"],
+    queryFn: () => getHabits({ page: 1, limit: 200 }),
+  });
+
+  const tasksQuery = useQuery({
+    queryKey: ["tasks"],
+    queryFn: () => getTasks({ page: 1, limit: 200 }),
+  });
 
   const logoutMutation = useMutation({
     mutationFn: () => logout(),
@@ -66,8 +83,6 @@ export function ProfileScreen(): React.ReactElement {
       setShowLogoutConfirm(false);
     },
     onError: (err) => {
-      // Even if the API fails, we still clear local state so the user is logged out on-device.
-      console.log("Logout API failed", err);
       clearAllUserData();
       queryClient.clear();
       setShowLogoutConfirm(false);
@@ -76,17 +91,28 @@ export function ProfileScreen(): React.ReactElement {
   });
 
   useEffect(() => {
-    const tasks = tasksStore.getAll();
-    const habits = getHabitsFromStorage();
-    const userData = getUserFromStorage() ?? FALLBACK_USER;
     const queue: SyncQueueItem[] = offlineQueue.list().map(adaptAction);
     const lastSync = getLastSyncedAtFromStorage();
 
-    setUser(userData);
-    setStats(computeStats(tasks, habits));
     setSyncQueue(queue);
     setLastSyncedAt(lastSync);
   }, []);
+
+  const handleRefresh = async (): Promise<void> => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([
+        profileQuery.refetch(),
+        habitsQuery.refetch(),
+        tasksQuery.refetch(),
+      ]);
+      // Refresh local sync metadata as well
+      setSyncQueue(offlineQueue.list().map(adaptAction));
+      setLastSyncedAt(getLastSyncedAtFromStorage());
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -118,6 +144,24 @@ export function ProfileScreen(): React.ReactElement {
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>): void => {
     setIsScrolled(e.nativeEvent.contentOffset.y > 60);
   };
+
+  const user: User | undefined = profileQuery.data?.user;
+  const serverStats: ProfileStats | undefined = profileQuery.data?.stats;
+
+  const computedStats: ProfileStats | undefined =
+    habitsQuery.data && tasksQuery.data
+      ? computeStats(tasksQuery.data, habitsQuery.data)
+      : undefined;
+
+  const stats: ProfileStats | undefined =
+    computedStats && serverStats
+      ? {
+          ...serverStats,
+          // keep server counts but enrich with computed completion stats
+          completionRateLast30Days: computedStats.completionRateLast30Days,
+          totalHabitCompletions: computedStats.totalHabitCompletions,
+        }
+      : serverStats ?? computedStats;
 
   if (!user || !stats) {
     return (
@@ -180,6 +224,13 @@ export function ProfileScreen(): React.ReactElement {
         contentContainerStyle={styles.scrollContent}
         onScroll={handleScroll}
         scrollEventThrottle={16}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing || profileQuery.isFetching}
+            onRefresh={handleRefresh}
+            tintColor={colors.primary}
+          />
+        }
       >
         <Text style={styles.sectionLabel}>Overview</Text>
         <View style={styles.statsGrid}>
@@ -266,13 +317,13 @@ export function ProfileScreen(): React.ReactElement {
             icon={"\uD83D\uDD14"}
             label="Notifications"
             value="Enabled"
-            onPress={() => console.log("Open notifications settings")}
+            onPress={() => {}}
           />
           <InfoRow
             icon={"\uD83D\uDD12"}
             label="Change password"
             value="Update your password"
-            onPress={() => console.log("Open change password")}
+            onPress={() => {}}
           />
         </View>
 
@@ -281,10 +332,23 @@ export function ProfileScreen(): React.ReactElement {
           queue={syncQueue}
           lastSyncedAt={lastSyncedAt}
           isOffline={isOffline}
+          isSyncing={syncStatus === "syncing"}
         />
         <TouchableOpacity
           style={styles.forceSyncButton}
-          onPress={() => console.log("Force sync triggered")}
+          onPress={async () => {
+            if (isOffline) {
+              Alert.alert("Offline", "Connect to the internet to sync.");
+              return;
+            }
+            if (pendingSyncCount === 0) {
+              Alert.alert("Up to date", "No pending changes to sync.");
+              return;
+            }
+            await syncRunner.trigger("profile-force-sync");
+            setSyncQueue(offlineQueue.list().map(adaptAction));
+            setLastSyncedAt(getLastSyncedAtFromStorage());
+          }}
           activeOpacity={0.7}
         >
           <Text style={styles.forceSyncIcon}>{"\u21BA"}</Text>

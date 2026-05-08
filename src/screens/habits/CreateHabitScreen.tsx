@@ -28,7 +28,6 @@ export function CreateHabitScreen(): React.ReactElement {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const handleClose = (): void => {
-    console.log("Close CreateHabit");
     if (navigation.canGoBack()) {
       navigation.goBack();
     }

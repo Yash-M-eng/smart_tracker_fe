@@ -11,6 +11,9 @@ export function AppProviders(props: { children: React.ReactNode }) {
     return () => syncRunner.stop();
   }, []);
 
-  return <QueryClientProvider client={queryClient}>{props.children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      {props.children}
+    </QueryClientProvider>
+  );
 }
-

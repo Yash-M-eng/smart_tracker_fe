@@ -117,7 +117,6 @@ export function TaskEditScreen(): React.ReactElement {
   });
 
   const handleClose = (): void => {
-    console.log("Close EditTask sheet, go back to TaskDetail");
     if (navigation.canGoBack()) {
       navigation.goBack();
     }

@@ -90,12 +90,10 @@ export function HabitListScreen(): React.ReactElement {
   };
 
   const handleOpenHabit = (habitId: string): void => {
-    console.log("Navigate to HabitDetail", habitId);
     navigation.navigate("HabitDetail", { habitId });
   };
 
   const handleCreateHabit = (): void => {
-    console.log("Navigate to CreateHabit");
     navigation.navigate("CreateHabit");
   };
 

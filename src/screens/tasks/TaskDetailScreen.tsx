@@ -115,14 +115,12 @@ export function TaskDetailScreen(): React.ReactElement {
   const overdue = isOverdue(currentTask);
 
   const handleBack = (): void => {
-    console.log("Go back to TaskList");
     if (navigation.canGoBack()) {
       navigation.goBack();
     }
   };
 
   const handleEdit = (): void => {
-    console.log("Navigate to TaskEditScreen with taskId:", currentTask.id);
     navigation.navigate("TaskEdit", { taskId: currentTask.id });
   };
 

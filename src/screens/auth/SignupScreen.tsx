@@ -38,20 +38,13 @@ export function SignupScreen({ navigation }: Props) {
 
   const mutation = useMutation({
     mutationFn: () => {
-      const payload = { fullName: fullName.trim(), email: email.trim(), password };
-      if (__DEV__) {
-        // eslint-disable-next-line no-console
-        console.log("[signup payload]", { ...payload, password: payload.password});
-      }
-      return signup(payload);
+      return signup({ fullName: fullName.trim(), email: email.trim(), password });
     },
     onSuccess: () => {
       navigation.replace("EmailVerification", { email: email.trim() });
     },
     onError: (err: unknown) => {
-      console.log("1 --->>> onError err", (err as Error)?.message);
       const message = err instanceof Error ? err.message : "Please try again";
-      console.log("Signup failed", err, "--->>>", message);
       Alert.alert("Signup failed", message);
     },
   });

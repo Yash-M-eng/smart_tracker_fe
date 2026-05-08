@@ -32,12 +32,7 @@ export function LoginScreen({ navigation }: Props) {
 
   const mutation = useMutation({
     mutationFn: () => {
-      const payload = { email: email.trim(), password };
-      if (__DEV__) {
-        // eslint-disable-next-line no-console
-        console.log("[login payload]", { ...payload, password: payload.password});
-      }
-      return login(payload);
+      return login({ email: email.trim(), password });
     },
     onSuccess: (data) => {
       authStore.setToken(data.token);
